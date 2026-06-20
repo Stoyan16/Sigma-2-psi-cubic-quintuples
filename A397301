@@ -1,0 +1,141 @@
+from sympy import divisors, factorint
+
+from functools import lru_cache
+
+from fractions import Fraction
+
+from multiprocessing import Pool, cpu_count
+
+@lru_cache(maxsize=None)
+
+def sigma(n: int) -> int:
+
+    return sum(divisors(n))
+
+@lru_cache(maxsize=None)
+
+def dedekind_psi(n: int) -> Fraction:
+
+    factors = factorint(n)
+
+    result = Fraction(n, 1)
+
+    for p in factors:
+
+        result *= Fraction(p + 1, p)
+
+    return result
+
+def process_triple(xyz):
+
+    """Find all (x, y, z, t, w) such that
+
+       σ(x)^2 ψ(x) = σ(y)^2 ψ(y) = σ(z)^2 ψ(z)
+
+       = x^3+y^3+z^3+t^3+w^3
+
+    """
+
+    x, y, z = xyz
+
+    quintuplets = []
+
+    fval_x = dedekind_psi(x)** 2 * sigma(x) 
+
+    fval_y = dedekind_psi(y)** 2 * sigma(y) 
+
+    fval_z = dedekind_psi(z)** 2 * sigma(z) 
+
+    # Values must be integers and equal
+
+    if (fval_x.denominator != 1 or
+
+        fval_y.denominator != 1 or
+
+        fval_z.denominator != 1):
+
+        return quintuplets
+
+    if not (fval_x == fval_y == fval_z):
+
+        return quintuplets
+
+    target = fval_x.numerator
+
+    rhs = target - (x**3 + y**3 + z**3)
+
+    if rhs < 0:
+
+        return quintuplets
+
+    max_t = int(round(rhs ** (1 / 3))) + 1
+
+    for t in range(1, max_t + 1):
+
+        rem = rhs - t**3
+
+        if rem < 0:
+
+            break
+
+        w = round(rem ** (1 / 3))
+
+        if w >= t and w**3 == rem:
+
+            quintuplets.append((x, y, z, t, w))
+
+    return quintuplets
+
+def find_xyztw_quintuples(start, end):
+
+    triples = [
+
+        (x, y, z)
+
+        for x in range(start, end + 1)
+
+        for y in range(x, end + 1)
+
+        for z in range(y, end + 1)
+
+    ]
+
+    with Pool(cpu_count()) as pool:
+
+        results = pool.map(process_triple, triples)
+
+    quintuplets = [q for sublist in results for q in sublist]
+
+    return quintuplets
+
+if __name__ == "__main__":
+
+    start = 1
+
+    end = 1000
+
+    xyztw_quintuples = find_xyztw_quintuples(start, end)
+
+    # Print all quintuplets found
+
+    for quintuple in xyztw_quintuples:
+
+        print(
+
+            f"({quintuple[0]}, {quintuple[1]}, "
+
+            f"{quintuple[2]}, {quintuple[3]}, {quintuple[4]})"
+
+        )
+
+    print(f"Found {len(xyztw_quintuples)} quintuplets.")
+
+    x_values = sorted({q[0] for q in xyztw_quintuples})
+
+    if x_values:
+
+        print("Sequence of x-values (OEIS style):")
+
+        print(", ".join(map(str, x_values)))
+
+        print(f"Number of distinct x-values: {len(x_values)}")
